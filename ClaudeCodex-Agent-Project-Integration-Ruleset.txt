@@ -1,0 +1,539 @@
+ClaudeCodex Agent Project Integration Ruleset
+
+Purpose
+
+This ruleset defines how any software project should be structured so it can later be developed through the ClaudeCodex Agent workflow.
+
+ClaudeCodex Agent uses:
+
+* Codex as planner, reviewer, validator, task-state manager, and fix-prompt generator.
+* Claude Code as implementation agent for the active phase only.
+* Repository artifacts as the shared communication layer.
+* Git diffs and validation logs as objective evidence.
+* Human approval before phase advancement or commit.
+
+The goal is controlled AI-assisted development, not uncontrolled autonomous coding.
+
+⸻
+
+Required Repository Files
+
+Every ClaudeCodex-compatible project should include:
+
+AGENTS.md
+CLAUDE.md
+README.md
+ROADMAP.md
+TASK.md
+.agent-loop/
+  README.md
+  phase-plan.md
+  current-task.md
+  current-phase.md
+  claude-prompt.md
+  claude-summary.md
+  git-diff.patch
+  git-status.log
+  test-output.log
+  lint-output.log
+  typecheck-output.log
+  build-output.log
+  codex-review.md
+  fix-prompt.md
+  loop-state.json
+
+Optional later files:
+
+.agent-loop/proposed-phase.md
+.agent-loop/planner.log
+.agent-loop/orchestrator.log
+.agent-loop/claude-done.json
+.agent-loop/memory/
+.agent-loop/checkpoints/
+docs/
+
+⸻
+
+File Responsibilities
+
+AGENTS.md
+
+Defines Codex behavior.
+
+Must include:
+
+* project objective
+* Codex role
+* planner responsibilities
+* reviewer responsibilities
+* source-of-truth order
+* verdict rules
+* fix-prompt rules
+* safety constraints
+* required Codex review format
+* required Claude prompt format
+* non-goals and MVP boundaries
+
+Codex should treat this as its operating contract.
+
+⸻
+
+CLAUDE.md
+
+Defines Claude Code behavior.
+
+Must include:
+
+* Claude Code role
+* implementation boundaries
+* active-phase-only rule
+* file ownership rules
+* validation expectations
+* required implementation summary format
+* stop conditions
+* forbidden actions
+* project-specific implementation style
+
+Claude should treat this as its implementation contract.
+
+⸻
+
+README.md
+
+Defines the project publicly.
+
+Must include:
+
+* what the project is
+* what problem it solves
+* current MVP scope
+* setup or usage instructions if available
+* current status
+* future roadmap summary
+* honest limitations
+
+Do not claim planned features as completed.
+
+⸻
+
+ROADMAP.md
+
+Defines long-term direction.
+
+Must include:
+
+* product objective
+* MVP boundary
+* phase list
+* success criteria per phase
+* future features
+* explicit non-goals
+
+The roadmap should prevent Claude from building too much at once.
+
+⸻
+
+TASK.md
+
+Defines the current active work.
+
+Must include:
+
+* active phase
+* active task
+* required work
+* out-of-scope work
+* definition of done
+* validation expected
+
+TASK.md should not contain the entire long-term product plan unless the active task is documentation/planning. Use ROADMAP.md for long-term planning.
+
+⸻
+
+Agent Role Rules
+
+Codex Rules
+
+Codex is responsible for:
+
+* reading AGENTS.md, CLAUDE.md, ROADMAP.md, and TASK.md
+* planning small implementation phases
+* maintaining task and phase artifacts
+* generating focused Claude Code prompts
+* reviewing Claude’s implementation summary
+* reviewing actual git diffs
+* reviewing validation logs
+* detecting bugs, scope drift, missing work, and instruction violations
+* returning exactly one allowed verdict
+* generating fix prompts when needed
+* stopping the loop when human judgment is required
+
+Codex must not:
+
+* approve based only on Claude’s summary
+* expand scope silently
+* invent new verdict labels
+* route unsafe work back to Claude
+* auto-commit
+* auto-push
+* hide failed validation
+* advance phases without human approval
+
+⸻
+
+Claude Code Rules
+
+Claude Code is responsible for:
+
+* reading the active Claude prompt
+* following CLAUDE.md
+* implementing only the active phase
+* keeping changes narrow and reversible
+* preserving unrelated files
+* adding or updating tests when behavior changes
+* writing .agent-loop/claude-summary.md
+* applying Codex-generated fix prompts when required
+* stopping when scope is ambiguous or unsafe
+
+Claude must not:
+
+* decide product direction
+* mark its own work approved
+* auto-commit
+* auto-push
+* rewrite unrelated files
+* build future roadmap features early
+* modify AGENTS.md, CLAUDE.md, ROADMAP.md, or TASK.md unless explicitly instructed
+* claim validation passed unless logs confirm it
+
+⸻
+
+Source-of-Truth Order
+
+Use this evidence order:
+
+1. repository files and active task documents
+2. actual git diff
+3. actual git status
+4. validation logs
+5. Claude implementation summary
+6. planning notes or assumptions
+
+If Claude’s summary conflicts with the diff or logs, trust the diff and logs.
+
+⸻
+
+Required Verdicts
+
+Codex must return exactly one verdict:
+
+APPROVED_FOR_HUMAN_REVIEW
+NEEDS_FIXES
+FAILED_REQUIRES_HUMAN
+
+APPROVED_FOR_HUMAN_REVIEW
+
+Use only when:
+
+* requested phase is complete
+* implementation stays in scope
+* Claude summary matches the actual diff
+* validation status is clearly recorded
+* no blocking issue remains
+* work is ready for human inspection
+
+This does not allow auto-commit.
+
+⸻
+
+NEEDS_FIXES
+
+Use when:
+
+* implementation is reviewable
+* issues are specific and repairable
+* a focused Claude fix prompt can resolve the problem
+* scope drift is minor
+* validation failures are understandable and fixable
+
+Codex must generate a focused fix prompt.
+
+⸻
+
+FAILED_REQUIRES_HUMAN
+
+Use when:
+
+* task is ambiguous
+* diff is too large to review safely
+* implementation is materially out of scope
+* repeated fix cycles failed
+* required human product, design, architecture, or security judgment exists
+* the repo state is unsafe or contradictory
+
+Codex must not generate a fix prompt.
+
+⸻
+
+Required Claude Prompt Format
+
+Codex must write .agent-loop/claude-prompt.md in this format:
+
+# Claude Code Task
+## Phase
+[phase name]
+## Objective
+[clear objective]
+## Context
+[relevant context from TASK.md, ROADMAP.md, AGENTS.md, CLAUDE.md, and repo state]
+## Required work
+- [specific required item]
+## Files likely involved
+- [path or area]
+## Constraints
+- Follow `CLAUDE.md`.
+- Stay within the current task scope.
+- Do not modify `AGENTS.md` unless explicitly instructed.
+- Do not modify `CLAUDE.md` unless explicitly instructed.
+- Do not rewrite unrelated files.
+- Do not delete files unless explicitly instructed.
+- Prefer small, testable, reversible changes.
+- Do not implement future roadmap features early.
+## Validation expected
+- [expected command]
+- [write "Not applicable" for documentation-only phases]
+## Required output
+After implementation, write `.agent-loop/claude-summary.md` using the required Claude Implementation Summary format.
+
+⸻
+
+Required Claude Summary Format
+
+Claude must write .agent-loop/claude-summary.md after every implementation or fix cycle:
+
+# Claude Implementation Summary
+## Phase
+[phase name]
+## Task
+[task name]
+## Files changed
+- [file path]: [short explanation]
+## What was implemented
+- [specific implemented behavior or change]
+## What was not implemented
+- [known excluded item]
+## Tests added or changed
+- [test file or behavior added/changed]
+- [write "None" if no tests were added or changed]
+## Validation run
+- [command run]
+- [write "Not run" if validation was not run]
+## Assumptions
+- [assumption made]
+- [write "None" if no assumptions were made]
+## Risk areas
+- [potential issue or untested area]
+- [write "None identified" only if genuinely true]
+
+⸻
+
+Required Codex Review Format
+
+Codex must write .agent-loop/codex-review.md in this format:
+
+# Codex Review
+## Verdict
+APPROVED_FOR_HUMAN_REVIEW | NEEDS_FIXES | FAILED_REQUIRES_HUMAN
+## Review summary
+[brief explanation of review result]
+## Claude summary accuracy
+Accurate | Partially accurate | Inaccurate
+## Scope control
+In scope | Minor scope drift | Major scope drift
+## Validation result
+Passed | Failed | Not run | Inconclusive
+## Issues found
+### Issue 1
+Severity: Low | Medium | High | Critical
+Category: Bug | Test Failure | Scope Drift | Architecture Violation | Instruction Violation | Summary Mismatch | Other
+File(s): [file paths]
+Owner: Claude | Codex [optional when needed]
+Problem:
+[clear explanation]
+Evidence:
+[reference diff, summary, logs, or instruction files]
+Required fix:
+[concrete fix]
+## Fix prompt for Claude
+[Only include if verdict is NEEDS_FIXES.]
+## Human attention required
+[Only include if verdict is FAILED_REQUIRES_HUMAN.]
+
+If no issues are found, keep ## Issues found and write:
+
+None
+
+⸻
+
+Fix Prompt Rules
+
+Codex may generate .agent-loop/fix-prompt.md only when verdict is:
+
+NEEDS_FIXES
+
+The fix prompt must:
+
+* address only listed issues
+* preserve the original task objective
+* avoid broad rewrites
+* avoid new features
+* avoid future roadmap work
+* require Claude to update .agent-loop/claude-summary.md
+* specify validation expected after the fix
+
+Codex must not generate a fix prompt for FAILED_REQUIRES_HUMAN.
+
+⸻
+
+Phase Planning Rules
+
+Every phase must be:
+
+* small
+* testable
+* reversible
+* independently reviewable
+* limited in file scope
+* tied to a definition of done
+* clear enough for Claude Code to implement without guessing
+
+Codex should split large goals into sub-phases before routing work to Claude.
+
+Codex should not allow broad objectives such as:
+
+Build the whole app
+Implement all future features
+Refactor everything
+Make it production-ready
+
+without phase decomposition.
+
+⸻
+
+Human Approval Rules
+
+Human approval is required before:
+
+* phase advancement
+* final commit
+* broad architecture changes
+* deleting files
+* modifying instruction contracts
+* switching into highly autonomous behavior
+* implementing future roadmap features early
+
+No mode should allow auto-commit or auto-push.
+
+⸻
+
+Validation Rules
+
+Each project should define validation commands appropriate to its stack.
+
+Examples:
+
+npm test
+npm run lint
+npm run typecheck
+npm run build
+pytest
+ruff check .
+mypy .
+python -m pytest
+
+If validation is unavailable, the log must explicitly say:
+
+Not run
+
+or:
+
+Command unavailable
+
+Never silently skip validation.
+
+⸻
+
+Safety Rules
+
+Required safety constraints:
+
+* never auto-commit
+* never auto-push
+* never delete files without explicit approval
+* never treat Claude summary as proof
+* never hide failed validation
+* never silently expand scope
+* never implement future roadmap features early
+* never advance phases without human approval
+* stop when task is ambiguous
+* stop when required context is missing
+* stop when human judgment is required
+* prefer small, inspectable changes over broad automation
+
+⸻
+
+Project-Specific Adaptation Rules
+
+When integrating ClaudeCodex Agent into a new project, Codex must create project-specific versions of:
+
+AGENTS.md
+CLAUDE.md
+README.md
+ROADMAP.md
+TASK.md
+
+The files must include:
+
+* project name
+* project objective
+* MVP scope
+* explicit non-goals
+* stack-specific validation commands
+* stack-specific file structure
+* phase plan
+* current active task
+* future features
+* agent role boundaries
+
+Do not copy generic wording blindly. Adapt the rules to the project.
+
+⸻
+
+Minimum Phase 0 For Any New Project
+
+The first task in any new project should be:
+
+Phase 0 — Instruction Foundation
+
+Required work:
+
+* create AGENTS.md
+* create CLAUDE.md
+* create README.md
+* create ROADMAP.md
+* create TASK.md
+* create .agent-loop/README.md
+* create placeholder .agent-loop/ files if useful
+
+Do not implement application code yet.
+
+Success criteria:
+
+* Codex and Claude roles are clear
+* MVP scope is clear
+* non-goals are clear
+* roadmap phases are clear
+* active task is narrow
+* required artifact formats are documented
+* human approval rules are documented
+* project is ready for Phase 1
